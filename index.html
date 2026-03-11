@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BGHS 104th · Payment Tracker</title>
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;700;900&family=Amiri:wght@400;700&family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+
+<style>
+/* ----- RESET ----- */
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Cairo', sans-serif;background:linear-gradient(180deg,#0a0f1e,#1a253b);color:white;min-height:100vh;overflow-x:hidden;line-height:1.4;padding:15px;}
+
+/* HEADER */
+.header{font-family:'Amiri', serif;font-size:2rem;text-align:center;color:#FFD700;margin-bottom:15px;}
+.sub-header{font-family:'Tajawal',sans-serif;text-align:center;font-size:1.2rem;color:#f0d27a;margin-bottom:25px;}
+
+/* BUTTONS */
+.btn{padding:12px 20px;border-radius:8px;border:none;font-weight:700;margin:5px;cursor:pointer;}
+.btn-gold{background:#fbbf24;color:#0f172a;}
+.btn-outline{background:#302b1d;color:#fbbf24;border:2px solid #fbbf24;}
+
+/* CARD STYLE */
+.card{background:rgba(255,255,255,0.05);backdrop-filter:blur(8px);border:1px solid #fbbf2450;border-radius:14px;padding:20px;margin:15px auto;max-width:600px;text-align:center;}
+.stat-number{font-size:1.5rem;font-weight:700;color:#FFD700;margin:10px 0;}
+
+/* LIST */
+.list-wrapper{max-height:250px;overflow-y:auto;margin-top:10px;padding:10px;border:1px solid #fbbf2450;border-radius:20px;background:#1f2a3f;}
+.list-item{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin:6px 0;background:#2d3a4e;border-radius:50px;font-weight:600;font-size:0.95rem;}
+.paid-badge{background:#15803d;padding:3px 8px;border-radius:50px;font-weight:700;font-size:0.8rem;}
+
+/* INPUT */
+input{width:90%;max-width:250px;margin:6px auto;padding:10px;border-radius:8px;border:none;display:block;}
+
+/* MODAL */
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);align-items:center;justify-content:center;z-index:100;}
+.modal-card{background:#1f2a3f;padding:25px 20px;border-radius:25px;border:2px solid #fbbf24;max-width:400px;width:90%;text-align:center;}
+.modal-card h2{color:#fbbf24;margin-bottom:12px;}
+
+/* FOOTER */
+.footer{text-align:center;margin-top:30px;font-size:0.9rem;color:#ad9b74;}
+
+/* RESPONSIVE SCROLL */
+@media(max-width:480px){.list-item{flex-direction:column;align-items:flex-start;gap:4px;}}
+</style>
+</head>
+<body>
+
+<div class="header">BGHS 105th Payment Tracker</div>
+<div class="sub-header">Online / Offline / Unpaid People Tracker</div>
+
+<!-- TOTALS -->
+<div class="card">
+  <div>Total Online Payment: <span class="stat-number" id="onlineTotal">0</span> Tk</div>
+  <div>Total Offline Payment: <span class="stat-number" id="offlineTotal">0</span> Tk</div>
+</div>
+
+<!-- BUTTONS -->
+<div style="text-align:center;margin-bottom:20px;">
+  <button class="btn btn-gold" onclick="openModal('onlineModal')">Online Payment</button>
+  <button class="btn btn-gold" onclick="openModal('offlineModal')">Offline Payment</button>
+  <button class="btn btn-outline" onclick="openModal('unpaidModal')">Add Unpaid Person</button>
+</div>
+
+<!-- LISTS -->
+<div class="card">
+  <h3>Online Paid</h3>
+  <div class="list-wrapper" id="onlineList"></div>
+</div>
+<div class="card">
+  <h3>Offline Paid</h3>
+  <div class="list-wrapper" id="offlineList"></div>
+</div>
+<div class="card">
+  <h3>Unpaid People</h3>
+  <div class="list-wrapper" id="unpaidList"></div>
+</div>
+
+<div class="footer">Nazmus Sakib Mahi · BGHS 104th</div>
+
+<!-- MODALS -->
+<div id="onlineModal" class="modal">
+  <div class="modal-card">
+    <h2>Online Payment</h2>
+    <input id="onName" placeholder="Name">
+    <input id="onDigit" placeholder="Last 3 Digit">
+    <input id="onAmount" placeholder="Amount" type="number">
+    <input id="onPass" placeholder="Admin Password" type="password">
+    <button class="btn btn-gold" onclick="addOnline()">Add</button>
+    <button class="btn btn-outline" onclick="closeModal('onlineModal')">Close</button>
+  </div>
+</div>
+
+<div id="offlineModal" class="modal">
+  <div class="modal-card">
+    <h2>Offline Payment</h2>
+    <input id="offName" placeholder="Name">
+    <input id="offDigit" placeholder="Last 3 Digit">
+    <input id="offAmount" placeholder="Amount" type="number">
+    <input id="offPass" placeholder="Admin Password" type="password">
+    <button class="btn btn-gold" onclick="addOffline()">Add</button>
+    <button class="btn btn-outline" onclick="closeModal('offlineModal')">Close</button>
+  </div>
+</div>
+
+<div id="unpaidModal" class="modal">
+  <div class="modal-card">
+    <h2>Add Unpaid Person</h2>
+    <input id="unName" placeholder="Name">
+    <button class="btn btn-gold" onclick="addUnpaid()">Add</button>
+    <button class="btn btn-outline" onclick="closeModal('unpaidModal')">Close</button>
+  </div>
+</div>
+
+<!-- FIREBASE MODULE -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, addDoc, collection, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+// Firebase config
+const firebaseConfig = {
+  apiKey: "AIzaSyA5CcSMcsrVxqLRImYA_nFGP2LealHHxKM",
+  authDomain: "bghs-104th.firebaseapp.com",
+  projectId: "bghs-104th",
+  storageBucket: "bghs-104th.firebasestorage.app",
+  messagingSenderId: "826702629393",
+  appId: "1:826702629393:web:eed86e19cb9370e0dc7fb0",
+  measurementId: "G-74N8HSHX5E"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const ADMIN_PASS = "105"; // তোমার admin password
+
+// MODAL HANDLERS
+window.openModal = (id)=>document.getElementById(id).style.display='flex';
+window.closeModal = (id)=>document.getElementById(id).style.display='none';
+
+// ESCAPE HTML
+function esc(str){if(!str) return '';return String(str).replace(/[&<>"]/g,m=>m==='&'? '&amp;': m==='<'? '&lt;': m==='>'? '&gt;': m==='"'? '&quot;': m);}
+
+// ADD ONLINE
+window.addOnline = async ()=>{
+  if(document.getElementById('onPass').value!==ADMIN_PASS){alert('Wrong password'); return;}
+  const name=document.getElementById('onName').value.trim();
+  let digit=document.getElementById('onDigit').value.trim();
+  const amount=parseInt(document.getElementById('onAmount').value);
+  if(!name||!digit||!amount){alert('Fill all');return;}
+  if(digit.length>5) digit=digit.slice(-3);
+  await addDoc(collection(db,'online'),{name,digit,amount});
+  // remove from unpaid if exists
+  const unpaidSnap = await getDocs(collection(db,'unpaid'));
+  unpaidSnap.forEach(async d=>{if(d.data().name===name){await deleteDoc(doc(db,'unpaid',d.id));}});
+  resetOnlineInputs(); loadData(); closeModal('onlineModal'); alert('✅ added online');
+};
+
+// ADD OFFLINE
+window.addOffline = async ()=>{
+  if(document.getElementById('offPass').value!==ADMIN_PASS){alert('Wrong password'); return;}
+  const name=document.getElementById('offName').value.trim();
+  let digit=document.getElementById('offDigit').value.trim();
+  const amount=parseInt(document.getElementById('offAmount').value);
+  if(!name||!digit||!amount){alert('Fill all');return;}
+  if(digit.length>5) digit=digit.slice(-3);
+  await addDoc(collection(db,'offline'),{name,digit,amount});
+  // remove from unpaid if exists
+  const unpaidSnap = await getDocs(collection(db,'unpaid'));
+  unpaidSnap.forEach(async d=>{if(d.data().name===name){await deleteDoc(doc(db,'unpaid',d.id));}});
+  resetOfflineInputs(); loadData(); closeModal('offlineModal'); alert('✅ added offline');
+};
+
+// ADD UNPAID
+window.addUnpaid = async ()=>{
+  const name=document.getElementById('unName').value.trim();
+  if(!name){alert('Enter name'); return;}
+  // prevent duplicates
+  const snap = await getDocs(collection(db,'unpaid'));
+  let exists=false;
+  snap.forEach(d=>{if(d.data().name===name) exists=true;});
+  if(exists){alert('Already in unpaid'); return;}
+  await addDoc(collection(db,'unpaid'),{name});
+  document.getElementById('unName').value=''; loadData(); closeModal('unpaidModal'); alert('✅ added to unpaid');
+};
+
+// RESET INPUTS
+function resetOnlineInputs(){document.getElementById('onName').value=''; document.getElementById('onDigit').value=''; document.getElementById('onAmount').value=''; document.getElementById('onPass').value='';}
+function resetOfflineInputs(){document.getElementById('offName').value=''; document.getElementById('offDigit').value=''; document.getElementById('offAmount').value=''; document.getElementById('offPass').value='';}
+
+// LOAD DATA
+async function loadData(){
+  let onlineSum=0,offlineSum=0;
+  const onlineDiv=document.getElementById('onlineList');
+  const offlineDiv=document.getElementById('offlineList');
+  const unpaidDiv=document.getElementById('unpaidList');
+  onlineDiv.innerHTML=''; offlineDiv.innerHTML=''; unpaidDiv.innerHTML='';
+
+  // online
+  const onSnap=await getDocs(collection(db,'online'));
+  onSnap.forEach(d=>{const dat=d.data(); onlineSum+=dat.amount; onlineDiv.innerHTML+=`<div class="list-item"><span>${esc(dat.name)} (${esc(dat.digit)})</span><span class="paid-badge">PAID</span></div>`;});
+
+  // offline
+  const offSnap=await getDocs(collection(db,'offline'));
+  offSnap.forEach(d=>{const dat=d.data(); offlineSum+=dat.amount; offlineDiv.innerHTML+=`<div class="list-item"><span>${esc(dat.name)} (${esc(dat.digit)})</span><span class="paid-badge">PAID</span></div>`;});
+
+  // unpaid
+  const unSnap=await getDocs(collection(db,'unpaid'));
+  unSnap.forEach(d=>{const dat=d.data(); unpaidDiv.innerHTML+=`<div class="list-item">${esc(dat.name)}</div>`;});
+
+  document.getElementById('onlineTotal').innerText=onlineSum;
+  document.getElementById('offlineTotal').innerText=offlineSum;
+}
+
+// initial load
+loadData();
+
+// close modal on background click
+window.addEventListener('click',(e)=>{if(e.target.classList.contains('modal')) e.target.style.display='none';});
+</script>
+</body>
+</html>
